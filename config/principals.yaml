@@ -1,0 +1,23 @@
+# API principals. Only SHA-256 hashes of the keys are stored here. The plaintext demo keys are listed in the
+# README for local use only; replace this file (or point AGENTOPS_PRINCIPALS_FILE elsewhere) in any shared deployment.
+principals:
+  - id: alertmanager-acme
+    tenant: acme
+    roles: [alert_source]
+    key_sha256: b11126046dd6d6f439e75df604fd92c1df71f8501352ae9e7b16e0e98b58accc
+  - id: alice
+    tenant: acme
+    roles: [viewer]
+    key_sha256: 742ad9c04ee0c7ddbe0290099727280c3cc103cbd3b5e2285ed487ce55d43e34
+  - id: bob
+    tenant: acme
+    roles: [viewer, approver]
+    key_sha256: cf9ed9737a4a79c4b75b08ff2d9bb9d5707557b053ba25cd2441ab07efcf6ec2
+  - id: alertmanager-globex
+    tenant: globex
+    roles: [alert_source]
+    key_sha256: 616d1e5cfae8966970adfc96a570d0e214edaa4ad50c64772f5f0a1618d5efea
+  - id: carol
+    tenant: globex
+    roles: [viewer, approver]
+    key_sha256: c11cd866e04052f96454ab079c10bd66d595001f44ca34afbdd7eb8f31ab5636

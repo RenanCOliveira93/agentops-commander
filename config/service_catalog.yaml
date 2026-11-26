@@ -1,0 +1,90 @@
+# Service catalog: the source of truth for what exists in each tenant. The reasoner cannot add services; the policy
+# uses tiers and dependencies from here. Everything below is simulated.
+tenants:
+  acme:
+    display_name: Acme Retail (simulated)
+    change_freeze: false
+    # Permissions of the agent's own service account in this tenant (see docs/risk-matrix.md).
+    agent_permissions:
+      - metrics:read
+      - logs:read
+      - deploy:read
+      - runbook:read
+      - camera:read
+      - ticket:write
+      - oncall:notify
+      - service:restart
+      - deploy:rollback
+    oncall:
+      payments-sre: payments-sre-primary
+      dba: dba-primary
+      platform: platform-primary
+      video-ops: video-ops-primary
+      vendor-management: vendor-desk
+    services:
+      checkout-api:
+        kind: api
+        tier: 1
+        team: payments-sre
+        depends_on: [payments-db, payment-provider, orders-queue]
+      payments-db:
+        kind: database
+        tier: 1
+        team: dba
+        depends_on: []
+      payment-provider:
+        kind: external
+        tier: 1
+        team: vendor-management
+        depends_on: []
+      orders-queue:
+        kind: queue
+        tier: 2
+        team: platform
+        depends_on: []
+      order-worker:
+        kind: worker
+        tier: 2
+        team: platform
+        depends_on: [orders-queue, inventory-api]
+      inventory-api:
+        kind: api
+        tier: 2
+        team: platform
+        depends_on: []
+      cam-gateway:
+        kind: camera_gateway
+        tier: 2
+        team: video-ops
+        depends_on: []
+        cameras: [cam-entrance-01, cam-entrance-02, cam-dock-01, cam-aisle-07]
+      billing-api:
+        kind: api
+        tier: 1
+        team: payments-sre
+        depends_on: [payments-db]
+  globex:
+    display_name: Globex Logistics (simulated)
+    change_freeze: false
+    agent_permissions:
+      - metrics:read
+      - logs:read
+      - deploy:read
+      - runbook:read
+      - camera:read
+      - ticket:write
+      - oncall:notify
+      - service:restart
+    oncall:
+      platform: globex-platform
+    services:
+      tracking-api:
+        kind: api
+        tier: 2
+        team: platform
+        depends_on: [tracking-db]
+      tracking-db:
+        kind: database
+        tier: 2
+        team: platform
+        depends_on: []

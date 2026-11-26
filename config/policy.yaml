@@ -1,0 +1,58 @@
+# Deterministic policy data. Read by policy/engine.py and policy/severity.py. See docs/risk-matrix.md.
+risk_levels: [low, medium, high, critical]
+
+# Risk by tool and service tier. Tools not listed here are "critical" (denied).
+risk_matrix:
+  query_metrics:          {1: low, 2: low, 3: low}
+  search_logs:            {1: low, 2: low, 3: low}
+  get_recent_deployments: {1: low, 2: low, 3: low}
+  retrieve_runbook:       {1: low, 2: low, 3: low}
+  query_camera_health:    {1: low, 2: low, 3: low}
+  create_ticket:          {1: low, 2: low, 3: low}
+  notify_on_call:         {1: low, 2: low, 3: low}
+  restart_service:        {1: high, 2: medium, 3: medium}
+  rollback_deployment:    {1: high, 2: high, 3: medium}
+
+# Tools that count as remediations (what analyze may propose and policy_gate evaluates).
+remediation_tools: [restart_service, rollback_deployment]
+
+# Decision per risk level.
+decision_by_risk:
+  low: allow
+  medium: require_approval
+  high: require_approval
+  critical: deny
+
+approval_ttl_seconds:
+  medium: 3600
+  high: 1800
+
+# Severity: thresholds per metric (docs/risk-matrix.md §3).
+severity_thresholds:
+  http_5xx_rate:           {warn: 2.0, critical: 10.0}
+  latency_p99_ms:          {warn: 800.0, critical: 2000.0}
+  queue_depth:             {warn: 5000.0, critical: 20000.0}
+  consumer_lag_s:          {warn: 120.0, critical: 600.0}
+  upstream_error_rate:     {warn: 5.0, critical: 25.0}
+  db_connections_used_pct: {warn: 80.0, critical: 95.0}
+  cameras_offline:         {warn: 1.0, critical: 3.0}
+
+# rows: level reached; columns: service tier
+severity_matrix:
+  critical: {1: sev1, 2: sev2, 3: sev3}
+  warn:     {1: sev2, 2: sev3, 3: sev4}
+  ok:       {1: sev3, 2: sev4, 3: sev4}
+
+verification:
+  settle_seconds: 120
+  window_minutes: 5
+
+# Default run limits (docs/adr/0009). Frozen into state when a run starts.
+limits:
+  max_steps: 40
+  max_tool_calls: 30
+  max_investigation_rounds: 2
+  loop_repeat_threshold: 3
+  deadline_seconds: 900
+  max_cost_usd: 0.50
+  max_total_retries: 10
