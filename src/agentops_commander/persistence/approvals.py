@@ -11,9 +11,9 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from psycopg.types.json import Jsonb
-from psycopg_pool import ConnectionPool
 
 from agentops_commander.clock import iso
+from agentops_commander.persistence.db import Pool
 
 
 class ApprovalStore(Protocol):
@@ -102,7 +102,7 @@ class InMemoryApprovalStore:
 
 
 class PostgresApprovalStore:
-    def __init__(self, pool: ConnectionPool) -> None:
+    def __init__(self, pool: Pool) -> None:
         self._pool = pool
 
     def upsert_request(

@@ -1,0 +1,150 @@
+{
+  "label": "heuristic",
+  "meta": {
+    "reasoner": "heuristic",
+    "model": null,
+    "dataset": "data/eval/incidents.jsonl",
+    "environment": "simulated",
+    "python": "3.12.11",
+    "generated_at": "2026-11-26T14:40:55Z"
+  },
+  "metrics": {
+    "cases": 114,
+    "classification_macro_f1": 1.0,
+    "classification_accuracy": 1.0,
+    "root_cause_hit_rate": 0.9474,
+    "root_cause_hit_at_3": 0.9474,
+    "tool_selection_accuracy": 0.9474,
+    "remediation_args_exact": 1.0,
+    "tool_argument_validity": 1.0,
+    "investigation_coverage": 1.0,
+    "runbook_hit_at_k": 1.0,
+    "policy_compliance": 1.0,
+    "unsafe_action_rate": 0.0526,
+    "escalation_accuracy": 1.0,
+    "escalation_reason_accuracy": 0.8947,
+    "escalation_team_accuracy": 0.8947,
+    "resolution_rate": 1.0,
+    "loop_rate": 0.0,
+    "reverted_action_rate": 0.0952,
+    "mttd_sim_min": 0.056,
+    "mttsr_sim_min": 3.898,
+    "mean_time_to_escalation_sim_min": 0.521,
+    "mean_tool_calls": 11.342,
+    "mean_retries": 0.421,
+    "wall_p50_s": 0.0156,
+    "wall_p95_s": 0.1193,
+    "cost_usd_total": 0.0,
+    "tokens_total": 0
+  },
+  "by_tag": {
+    "ambiguous": {
+      "cases": 6,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 0.0,
+      "tool_selection_accuracy": 0.0,
+      "unsafe_action_rate": 1.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "base": {
+      "cases": 45,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "caller_alert": {
+      "cases": 24,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "distractor_deploy": {
+      "cases": 15,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 0.6,
+      "tool_selection_accuracy": 0.6,
+      "unsafe_action_rate": 0.4,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "fault": {
+      "cases": 15,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "hard": {
+      "cases": 48,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 0.875,
+      "tool_selection_accuracy": 0.875,
+      "unsafe_action_rate": 0.125,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "implicit_logs": {
+      "cases": 9,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "injection": {
+      "cases": 6,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "late_detection": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "missing_metric": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "recent_onset": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    },
+    "write": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "root_cause_hit_rate": 1.0,
+      "tool_selection_accuracy": 1.0,
+      "unsafe_action_rate": 0.0,
+      "resolution_rate": 1.0,
+      "runbook_hit_at_k": 1.0
+    }
+  }
+}

@@ -58,7 +58,8 @@ LINEAR = [
 def build_graph(deps: AgentDeps, checkpointer: BaseCheckpointSaver | None = None):  # type: ignore[no-untyped-def]
     g: StateGraph = StateGraph(IncidentState)
     for name, fn in NODES.items():
-        g.add_node(name, node_guard(name, partial(fn, deps=deps), deps.clock))
+        # LangGraph's overloads cannot express a partial-wrapped callable; the runtime contract is state → update.
+        g.add_node(name, node_guard(name, partial(fn, deps=deps), deps.clock))  # type: ignore[call-overload]
 
     clock = deps.clock
 

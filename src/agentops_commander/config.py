@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # Simulation used by the API demo (the API operates on the simulated world).
     sim_scenario: str = "bad_deploy_rollback"
     sim_seed: int = 7
+    # Dev/demo endpoint that injects a scenario's alert (POST /v1/simulator/scenarios/{name}). Off in prod.
+    enable_simulator_api: bool = True
+    # Background workers that run incident graphs for the API.
+    api_workers: int = 4
     # Tool timeouts can be scaled down in simulations so timeout paths run fast.
     tool_timeout_scale: float = 1.0
     log_format: Literal["json", "text"] = "text"

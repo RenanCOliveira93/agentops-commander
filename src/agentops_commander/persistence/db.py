@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from importlib import resources
 
-from psycopg.rows import dict_row
+from psycopg import Connection
+from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
+
+# Every connection from this pool returns rows as dicts (``row_factory=dict_row``).
+Pool = ConnectionPool[Connection[DictRow]]
 
 
 def normalize_url(url: str) -> str:
@@ -13,11 +17,12 @@ def normalize_url(url: str) -> str:
     return url.replace("postgresql+psycopg://", "postgresql://", 1)
 
 
-def make_pool(url: str, *, min_size: int = 1, max_size: int = 8) -> ConnectionPool:
+def make_pool(url: str, *, min_size: int = 1, max_size: int = 8) -> Pool:
     # autocommit + dict_row + prepare_threshold=0 are what PostgresSaver expects from a pooled connection.
     # Our stores open explicit transactions with ``conn.transaction()`` where atomicity matters.
-    pool = ConnectionPool(
+    pool: Pool = ConnectionPool(
         normalize_url(url),
+        connection_class=Connection[DictRow],
         min_size=min_size,
         max_size=max_size,
         kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0},
@@ -27,7 +32,7 @@ def make_pool(url: str, *, min_size: int = 1, max_size: int = 8) -> ConnectionPo
     return pool
 
 
-def apply_schema(pool: ConnectionPool) -> None:
+def apply_schema(pool: Pool) -> None:
     """Create the domain tables (idempotent). LangGraph's tables are created by ``PostgresSaver.setup()``.
 
     ``prepare=False``: the pool prepares every statement (``prepare_threshold=0``), and a multi-statement script

@@ -619,7 +619,7 @@ class ToolExecutor:
                 call_id=call_id,
                 node=ctx.node,
                 tool=tool,
-                access=access if access in ("read", "write") else "read",
+                access="write" if access == "write" else "read",
                 args=self.redactor.value(args),
                 fingerprint=fp,
                 idempotency_key=key,

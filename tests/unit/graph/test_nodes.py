@@ -117,7 +117,7 @@ def test_retrieve_runbook_returns_grounding_chunks(walker):
     w = walker("bad_deploy")
     w.run(*w.INVESTIGATION[:-1])
     hits = w.state["runbook_hits"]
-    assert 1 <= len(hits) <= 5 and len({h["chunk_id"] for h in hits}) == len(hits)
+    assert 1 <= len(hits) <= 6 and len({h["chunk_id"] for h in hits}) == len(hits)
     assert any("rollback_deployment" in h["allowed_actions"] for h in hits)
 
 

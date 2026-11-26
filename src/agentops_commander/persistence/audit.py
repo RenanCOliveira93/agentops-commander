@@ -15,9 +15,9 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from psycopg.types.json import Jsonb
-from psycopg_pool import ConnectionPool
 
 from agentops_commander.clock import iso
+from agentops_commander.persistence.db import Pool
 from agentops_commander.tools.base import canonical_json, sha256_hex
 
 GENESIS = "genesis"
@@ -113,7 +113,7 @@ class InMemoryAuditLog:
 
 
 class PostgresAuditLog:
-    def __init__(self, pool: ConnectionPool) -> None:
+    def __init__(self, pool: Pool) -> None:
         self._pool = pool
 
     def append(self, *, tenant_id, incident_id, event_id, event_type, actor, at, payload):  # type: ignore[no-untyped-def]

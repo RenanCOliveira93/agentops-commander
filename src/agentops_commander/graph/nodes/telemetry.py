@@ -52,6 +52,7 @@ def metric_evidence(eid: str, outcome: ToolOutcome, svc: str) -> dict[str, Any]:
         elif onset is None:
             onset = p["ts"]
     signal = out["current"] >= out["warn_threshold"]
+    unit = out["unit"] if out["unit"] == "%" else f" {out['unit']}"
     return dump(
         Evidence(
             id=eid,
@@ -60,7 +61,7 @@ def metric_evidence(eid: str, outcome: ToolOutcome, svc: str) -> dict[str, Any]:
             service=svc,
             kind="metric",
             signal=signal,
-            summary=f"{out['metric']} on {svc}: current {out['current']}{out['unit']} (baseline {out['baseline']}, "
+            summary=f"{out['metric']} on {svc}: current {out['current']}{unit} (baseline {out['baseline']}, "
             f"warn {out['warn_threshold']}){' — ABOVE WARN' if signal else ''}",
             data={
                 "metric": out["metric"],

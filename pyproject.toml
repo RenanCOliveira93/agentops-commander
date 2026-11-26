@@ -54,6 +54,7 @@ ignore = ["S101", "B008", "RUF001", "RUF002", "RUF003", "S105", "S106"]
 "tests/**" = ["S", "B", "RUF", "E501"]
 # Seeded PRNGs generate simulated telemetry, not secrets.
 "src/agentops_commander/simulator/**" = ["S311", "E501"]
+"src/agentops_commander/api/ui.py" = ["E501"]  # inline CSS/HTML
 
 [dependency-groups]
 dev = [

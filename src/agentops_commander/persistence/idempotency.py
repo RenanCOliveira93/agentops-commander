@@ -15,7 +15,8 @@ import threading
 from typing import Any, Literal, Protocol
 
 from psycopg.types.json import Jsonb
-from psycopg_pool import ConnectionPool
+
+from agentops_commander.persistence.db import Pool
 
 ClaimStatus = Literal["claimed", "in_progress", "completed"]
 
@@ -59,7 +60,7 @@ class InMemoryIdempotencyStore:
 
 
 class PostgresIdempotencyStore:
-    def __init__(self, pool: ConnectionPool) -> None:
+    def __init__(self, pool: Pool) -> None:
         self._pool = pool
 
     def claim(self, key, *, tenant_id, incident_id, tool):  # type: ignore[no-untyped-def]

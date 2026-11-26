@@ -9,14 +9,15 @@ from __future__ import annotations
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
-from psycopg_pool import ConnectionPool
+
+from agentops_commander.persistence.db import Pool
 
 
 def memory_checkpointer() -> BaseCheckpointSaver:
     return InMemorySaver()
 
 
-def postgres_checkpointer(pool: ConnectionPool, *, setup: bool = True) -> BaseCheckpointSaver:
+def postgres_checkpointer(pool: Pool, *, setup: bool = True) -> BaseCheckpointSaver:
     saver = PostgresSaver(pool)  # type: ignore[arg-type]
     if setup:
         saver.setup()

@@ -161,6 +161,7 @@ class SimulatedWorld:
                 if self.spec.cause == "bad_deploy"
                 else "copy changes on confirmation page"
             )
+            assert svc is not None  # WorldSpec.__post_init__ fills the default target
             self.versions[svc] = BAD_VERSION
             self.deployments[svc].append(
                 self._deploy_record(

@@ -35,7 +35,8 @@ class PolicyEngine:
     ) -> PolicyDecision:
         tool = str(action.get("tool", ""))
         args = dict(action.get("args") or {})
-        target = args.get("service")
+        # Non-string targets become "" and fail R-TENANT-SCOPE (no service is named "").
+        target: str = args["service"] if isinstance(args.get("service"), str) else ""
         rules: list[str] = []
 
         checks = [
@@ -102,8 +103,8 @@ class PolicyEngine:
         return None
 
     @staticmethod
-    def _tenant_scope(tenant: TenantInfo, target: Any) -> str | None:
-        if not isinstance(target, str) or target not in tenant.services:
+    def _tenant_scope(tenant: TenantInfo, target: str) -> str | None:
+        if target not in tenant.services:
             return f"target service {target!r} does not exist in tenant {tenant.tenant_id}"
         return None
 
