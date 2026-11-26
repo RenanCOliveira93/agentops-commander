@@ -20,6 +20,7 @@ propagate, by design.
 from __future__ import annotations
 
 import concurrent.futures as cf
+import contextvars
 import logging
 import random
 import threading
@@ -467,7 +468,12 @@ class ToolExecutor:
         """One attempt with a hard timeout enforced from the outside (a worker thread + ``future.result(timeout)``)."""
         timeout = spec.timeout_s * self.timeout_scale
         cancel = threading.Event()
-        future = _POOL.submit(self.backend.invoke, spec.name, tenant_id, args, idempotency_key=key, cancel=cancel)
+        # Run the attempt in a copy of the caller's context so tracing spans opened by the backend (e.g. the runbook
+        # retriever) attach to the current trace instead of starting a new one on the worker thread.
+        context = contextvars.copy_context()
+        future = _POOL.submit(
+            context.run, self.backend.invoke, spec.name, tenant_id, args, idempotency_key=key, cancel=cancel
+        )
         try:
             return future.result(timeout=timeout)
         except cf.TimeoutError:

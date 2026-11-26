@@ -1,0 +1,7 @@
+# The demo API keys in README.md and the simulator's fake token are intentionally public test fixtures.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "documented demo fixtures"
+regexes = ['''demo-(alerts|viewer|approver)-(acme|globex)''', '''sim_control_plane_token''', '''simtok-[a-z0-9]+''']

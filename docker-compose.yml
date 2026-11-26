@@ -1,0 +1,71 @@
+# Local stack. Every port binds to 127.0.0.1 only.
+#
+#   docker compose up -d --build                    postgres + migrate + api
+#   docker compose --profile redis up -d            + Redis run lock (multiple API replicas)
+#   docker compose --profile observability up -d    + MLflow tracking server (traces and eval runs)
+#
+# Demo API keys are in README.md ("Local demo keys"); they exist only in config/principals.yaml as SHA-256 hashes.
+
+x-app: &app
+  image: agentops-commander:local
+  build: .
+  environment: &app-env
+    AGENTOPS_DATABASE_URL: postgresql://agentops:${POSTGRES_PASSWORD:-agentops}@postgres:5432/agentops
+    AGENTOPS_REDIS_URL: ${AGENTOPS_REDIS_URL:-}
+    AGENTOPS_REASONER: ${AGENTOPS_REASONER:-heuristic}
+    AGENTOPS_CLAUDE_MODEL: ${AGENTOPS_CLAUDE_MODEL:-claude-opus-5-5}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-}
+    AGENTOPS_ENABLE_SIMULATOR_API: ${AGENTOPS_ENABLE_SIMULATOR_API:-true}
+    AGENTOPS_LOG_FORMAT: json
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: agentops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agentops}
+      POSTGRES_DB: agentops
+    ports: ["127.0.0.1:${AGENTOPS_PG_PORT:-55432}:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentops -d agentops"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["agentops", "db", "init"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:${AGENTOPS_API_PORT:-8080}:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  redis:
+    image: docker.io/library/redis:7.4-alpine
+    profiles: [redis]
+    ports: ["127.0.0.1:${AGENTOPS_REDIS_PORT:-56379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.1.0
+    profiles: [observability]
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
+    ports: ["127.0.0.1:${AGENTOPS_MLFLOW_PORT:-5050}:5000"]
+    volumes: [mlflow:/mlflow]
+
+volumes:
+  pgdata:
+  mlflow:

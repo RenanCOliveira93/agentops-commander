@@ -14,3 +14,4 @@ mlruns/
 mlartifacts/
 .DS_Store
 reports/runs/
+reports/ci/
