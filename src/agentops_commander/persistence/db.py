@@ -28,6 +28,13 @@ def make_pool(url: str, *, min_size: int = 1, max_size: int = 8) -> ConnectionPo
 
 
 def apply_schema(pool: ConnectionPool) -> None:
+    """Create the domain tables (idempotent). LangGraph's tables are created by ``PostgresSaver.setup()``.
+
+    ``prepare=False``: the pool prepares every statement (``prepare_threshold=0``), and a multi-statement script
+    cannot be a prepared statement. The transaction plus an advisory lock make concurrent starts (API replicas, the
+    ``migrate`` job) safe.
+    """
     sql = resources.files("agentops_commander.persistence").joinpath("schema.sql").read_text(encoding="utf-8")
-    with pool.connection() as conn:
-        conn.execute(sql)
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext('agentops_schema'))", prepare=False)
+        conn.execute(sql, prepare=False)
