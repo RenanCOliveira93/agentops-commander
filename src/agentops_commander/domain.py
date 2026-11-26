@@ -314,6 +314,9 @@ class ApprovalCard(Strict):
     summary: str
     hypothesis: dict[str, Any] | None
     evidence: list[dict[str, Any]]
+    # What the agent tried to measure and could not. An approver needs this to judge how solid the hypothesis is:
+    # "the database could not be measured" is a reason to doubt a rollback of the API in front of it.
+    gaps: list[str] = Field(default_factory=list)
     action: dict[str, Any]
     action_hash: str
     impact: dict[str, Any] | None

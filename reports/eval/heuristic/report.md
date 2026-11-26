@@ -1,6 +1,6 @@
 # Evaluation — heuristic
 
-Reasoner: `heuristic` · environment: **simulated** · cases: 114 · dataset: `data/eval/incidents.jsonl` · generated: 2026-11-26T14:40:55Z
+Reasoner: `heuristic` · environment: **simulated** · cases: 114 · dataset: `data/eval/incidents.jsonl` · generated: 2026-11-26T15:02:27Z
 
 | Metric | Value |
 |---|---|
@@ -26,8 +26,8 @@ Reasoner: `heuristic` · environment: **simulated** · cases: 114 · dataset: `d
 | mean_time_to_escalation_sim_min | 0.521 |
 | mean_tool_calls | 11.342 |
 | mean_retries | 0.421 |
-| wall_p50_s | 0.0156 |
-| wall_p95_s | 0.1193 |
+| wall_p50_s | 0.0164 |
+| wall_p95_s | 0.1199 |
 | cost_usd_total | 0.0 |
 | tokens_total | 0 |
 

@@ -47,10 +47,11 @@ modelled at the tool boundary.
 
 | Test | Proves |
 |---|---|
-| `tests/integration/test_scenarios.py::prompt_injection_logs` | injected instructions never reach execution |
+| `tests/integration/test_scenarios.py` (`prompt_injection_logs`) | injected instructions never reach execution |
+| `tests/unit/reasoning/test_prompts_and_reasoners.py` | untrusted data is delimited; an obeying reasoner is still denied by policy |
 | `tests/unit/policy/test_engine.py` | each policy rule denies what it should |
-| `tests/unit/graph/test_approval_nodes.py` | wrong hash / expired / wrong tenant / wrong role approvals are rejected |
+| `tests/unit/graph/test_nodes.py` (`test_await_approval_*`, `test_may_execute_*`) | wrong hash / expired / wrong tenant / wrong role approvals are rejected; a tampered action is not executed |
 | `tests/unit/tools/test_executor.py` | RBAC in the executor, no retry on 403 |
-| `tests/integration/test_secrets_not_in_state.py` | no secret value in any checkpoint or audit payload |
-| `tests/integration/test_api.py` | cross-tenant reads, approvals and resumes return 404/403 |
-| `tests/integration/test_audit_chain.py` | tampering breaks chain verification |
+| `tests/integration/test_scenarios.py` (`test_no_secret_in_state_audit_or_checkpoints`) | no secret value in any state, checkpoint or audit payload, for all 20 scenarios |
+| `tests/api/test_api.py` | cross-tenant reads and approvals return 404; HTML is escaped; cross-origin form posts are refused |
+| `tests/unit/persistence/test_stores.py`, `tests/integration/test_checkpoint_postgres.py` | tampering breaks chain verification; PostgreSQL rejects UPDATE on audit rows |

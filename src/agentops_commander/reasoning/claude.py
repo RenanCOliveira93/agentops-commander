@@ -5,8 +5,9 @@
   JSON-encoded strings because the schema must declare every object's properties (see :func:`llm_schema`).
 * Server-side refusal fallback is enabled (``fallbacks="default"``): if the model declines, the API re-runs the
   request on a fallback model inside the same call.
-* The SDK retries 429/5xx/connection errors itself (``max_retries``); the node additionally has a LangGraph
-  ``RetryPolicy`` for connection errors.
+* The SDK retries 429/5xx/connection errors itself (``max_retries=3``, 120 s timeout). An error that survives those
+  retries propagates out of the node and ``node_guard`` turns it into ``fatal_error`` → escalation. An *invalid*
+  answer is handled one level up, by bounded re-generation in ``structured.generate_structured``.
 * Cost = tokens × the price table below (USD per million tokens). Update it when prices change.
 
 Credentials: the SDK reads ``ANTHROPIC_API_KEY`` (or an ``ant auth login`` profile) from the environment; the key

@@ -116,6 +116,8 @@ def demo(
         typer.echo(f"  risk   : {card['risk_level']} — {'; '.join(card['reasons'])}")
         typer.echo(f"  impact : {(card.get('impact') or {}).get('summary')}")
         typer.echo(f"  undo   : {(card.get('compensation_plan') or {}).get('description')}")
+        for gap in card.get("gaps", []):
+            typer.secho(f"  gap    : {gap}", fg="yellow")
         typer.echo(f"  runbook: {card['action'].get('runbook_ref')}  · expires {card['expires_at']}")
         principal = env.static.principals.get("bob" if sc.world.tenant_id == "acme" else "carol")
         assert principal is not None

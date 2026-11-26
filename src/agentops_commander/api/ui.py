@@ -123,7 +123,14 @@ def _approval_card(principal: Principal, incident_id: str, pending: dict[str, An
         f"Policy: {e('; '.join(card.get('reasons', [])))}</p>"
         f"<div class=scroll><table><tr><th>Evidence</th><th>Source</th><th>Service</th><th>Summary</th></tr>"
         f"{evidence}</table></div>"
-        f"<p class=muted>Approving authorises exactly this tool and these arguments (action hash "
+        + (
+            "<p class=warn><b>Could not be measured:</b></p><ul>"
+            + "".join(f"<li class=warn>{e(g)}</li>" for g in card.get("gaps", []))
+            + "</ul>"
+            if card.get("gaps")
+            else ""
+        )
+        + f"<p class=muted>Approving authorises exactly this tool and these arguments (action hash "
         f"<code>{e(card['action_hash'][:16])}…</code>). Any change requires a new approval.</p>{form}</div>"
     )
 

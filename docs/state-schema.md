@@ -44,6 +44,7 @@ A reducer tells LangGraph how to combine the value already in state with the val
 | `alert_fingerprint` | `str` | runtime | SHA-256 of tenant + source + dedup key; API dedup key |
 | `limits` | `RunLimits` | runtime | `max_steps`, `max_tool_calls`, `max_investigation_rounds`, `loop_repeat_threshold`, `deadline_at`, `max_cost_usd`, `max_total_retries`; frozen at start so a resumed run keeps its original budget |
 | `supplied_info` | `dict[str, str]` | `request_info` | data a human supplied after a missing-information interrupt |
+| `info_requests` | `int` (sum) | `request_info` (+1) | how many times a human was asked; `after_ingest` escalates at 2 |
 | `missing_fields` | `list[str]` | `ingest_alert` | required alert fields that could not be derived |
 
 ### Classification
@@ -59,7 +60,7 @@ A reducer tells LangGraph how to combine the value already in state with the val
 
 | Field | Type | Owner | Meaning |
 |---|---|---|---|
-| `telemetry_queries` | `list[TelemetryQuery]` (append) | `collect_metrics`, `search_logs`, `investigate_dependencies`, `follow_up`, `verify` | which read queries the agent decided to run, and why |
+| `telemetry_queries` | `list[TelemetryQuery]` (append) | `collect_metrics`, `search_logs`, `investigate_dependencies`, `follow_up` | which read queries the agent decided to run, and why |
 | `tool_calls` | `list[ToolCallRecord]` (append) | every node that calls a tool | control metadata of each call: tool, args, fingerprint, idempotency key, status, attempts, error class, latency |
 | `tool_results` | `list[ToolResultRecord]` (append) | same | validated, redacted output of each successful call, keyed by `call_id` |
 | `evidence` | `list[Evidence]` (append) | telemetry nodes, `follow_up` | compact facts derived from tool results (`ev-001`...); hypotheses must cite these ids |
@@ -67,7 +68,8 @@ A reducer tells LangGraph how to combine the value already in state with the val
 | `analysis` | `AnalysisOutput` | `analyze` | latest validated reasoner analysis |
 | `hypotheses` | `list[Hypothesis]` | `analyze` | ranked root-cause hypotheses (cause, confidence, cited evidence) |
 | `pending_follow_ups` | `list[FollowUpQuery]` | `analyze` (set), `follow_up` (clear) | read-only queries the reasoner asked for |
-| `investigation_round` | `int` | `analyze` | how many analyze passes have run |
+| `investigation_round` | `int` | `analyze` | how many analyze passes have run (1 = first analysis) |
+| `follow_up_rounds` | `int` | `follow_up` | follow-up rounds executed; `after_analyze` stops at `limits.max_investigation_rounds` |
 | `analysis_fingerprints` | `list[str]` (append) | `analyze` | hash of (hypotheses, evidence count) per round, for no-progress detection |
 
 ### Decision and execution
@@ -111,15 +113,15 @@ A reducer tells LangGraph how to combine the value already in state with the val
   "thread_id": "acme:inc-3f9a1c2b7d4e",
   "tenant_id": "acme",
   "incident_type": "api_error_rate",
-  "severity": "sev2",
+  "severity": "sev1",
   "affected_services": ["checkout-api"],
   "evidence": [
     {"id": "ev-001", "source": "query_metrics", "service": "checkout-api", "summary": "http_5xx_rate 18.4% (threshold 2%)"},
     {"id": "ev-004", "source": "get_recent_deployments", "service": "checkout-api", "summary": "v2.14.0 deployed 6 min before onset (previous v2.13.2)"}
   ],
   "hypotheses": [{"cause": "bad_deploy", "confidence": 0.86, "evidence_ids": ["ev-001", "ev-003", "ev-004"]}],
-  "proposed_action": {"tool": "rollback_deployment", "args": {"service": "checkout-api", "to_version": "v2.13.2"}, "runbook_ref": "rb-api-5xx-after-deploy#rollback"},
-  "policy_decision": {"decision": "require_approval", "risk_level": "high", "rule_ids": ["R-APPROVAL-ROLLBACK"]},
+  "proposed_action": {"tool": "rollback_deployment", "args": {"service": "checkout-api", "to_version": "v2.13.2"}, "runbook_ref": "rb-api-5xx-after-deploy#remediation-rollback"},
+  "policy_decision": {"decision": "require_approval", "risk_level": "high", "rule_ids": ["R-KNOWN-TOOL", "R-TENANT-SCOPE", "R-TARGET-SCOPE", "R-GROUNDING", "R-ONE-REMEDIATION", "R-FREEZE", "R-RBAC", "R-ARGS", "R-RISK-MATRIX", "R-APPROVAL", "R-COMPENSATION"]},
   "approval_status": "approved",
   "step_count": 12, "tool_call_count": 7, "retry_count": 1, "cost_usd": 0.0
 }

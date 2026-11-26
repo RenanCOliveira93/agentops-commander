@@ -6,7 +6,7 @@
     "dataset": "data/eval/incidents.jsonl",
     "environment": "simulated",
     "python": "3.12.11",
-    "generated_at": "2026-11-26T14:40:55Z"
+    "generated_at": "2026-11-26T15:02:27Z"
   },
   "metrics": {
     "cases": 114,
@@ -32,8 +32,8 @@
     "mean_time_to_escalation_sim_min": 0.521,
     "mean_tool_calls": 11.342,
     "mean_retries": 0.421,
-    "wall_p50_s": 0.0156,
-    "wall_p95_s": 0.1193,
+    "wall_p50_s": 0.0164,
+    "wall_p95_s": 0.1199,
     "cost_usd_total": 0.0,
     "tokens_total": 0
   },

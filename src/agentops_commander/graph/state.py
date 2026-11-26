@@ -85,7 +85,6 @@ class IncidentState(TypedDict, total=False):
     loop_signals: Annotated[list[dict[str, Any]], operator.add]
     errors: Annotated[list[dict[str, Any]], operator.add]
     fatal_error: dict[str, Any] | None
-    budget_exhausted: str | None
     outcome: str | None
     escalation_reason: str | None
     escalation: dict[str, Any]

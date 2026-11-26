@@ -20,5 +20,10 @@ LangGraph `recursion_limit` stops infinite runs but ends them with an exception 
 ## Consequences
 
 - `loop rate` is a first-class evaluation metric.
-- Legitimate re-reads (verification re-queries the same metric) use a different window/argument set by design, so
-  they are not deduplicated.
+- Legitimate re-reads after a change (`verify`) call the executor with `fresh=True`, which skips duplicate
+  detection: verification must observe the system *after* the action, not replay a pre-change answer. (Found by the
+  `camera_stream_restart` scenario: the camera health check had identical arguments and was being deduplicated.)
+- Escalation runs with a reserve (+4 tool calls, +600 s, +4 retries) so that a run that exhausted its budget can still
+  open a ticket and page a human.
+- Time waiting for a human approver extends `deadline_at` by the wait; the approval's own expiry bounds that wait.
+- The missing-information loop is bounded too: after two `request_info` rounds the run escalates.

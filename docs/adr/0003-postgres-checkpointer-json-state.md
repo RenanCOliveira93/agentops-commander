@@ -21,7 +21,7 @@ from durable state. LangGraph offers memory, SQLite and PostgreSQL checkpointers
 
 ## Consequences
 
-- Crash-resume works across processes (proved by `tests/integration/test_checkpoint_resume_postgres.py`).
+- Crash-resume works across processes (proved by `tests/integration/test_checkpoint_postgres.py`).
 - Pydantic round-trips cost a little CPU per node; negligible next to tool latency.
 - Without RLS, a bug in a query that forgets the tenant filter could leak data; every repository method takes
   `tenant_id` as a required argument to make that bug visible in review.

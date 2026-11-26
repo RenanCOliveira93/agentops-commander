@@ -85,6 +85,7 @@ def request_approval(state: dict[str, Any], deps: AgentDeps) -> dict[str, Any]:
         for e in state.get("evidence", [])
         if e["id"] in cited or e.get("signal")
     ][:10]
+    gaps = list(dict.fromkeys(e["summary"] for e in state.get("evidence", []) if e["kind"] == "unavailable"))[:10]
     card = ApprovalCard(
         incident_id=state["incident_id"],
         tenant_id=state["tenant_id"],
@@ -93,6 +94,7 @@ def request_approval(state: dict[str, Any], deps: AgentDeps) -> dict[str, Any]:
         summary=(state.get("analysis") or {}).get("summary", ""),
         hypothesis=top,
         evidence=evidence,
+        gaps=gaps,
         action=action,
         action_hash=a_hash,
         impact=decision.get("impact"),

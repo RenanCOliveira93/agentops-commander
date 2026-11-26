@@ -381,3 +381,22 @@ def test_report_is_structured_and_closes_incident(walker):
     assert up["outcome"] == "escalated" and up["report"]["root_cause"] == "db_saturation"
     row = w.deps.incidents.get("acme", w.state["incident_id"])
     assert row["status"] == "closed"
+
+
+def test_approval_card_lists_what_could_not_be_measured(make_env):
+    """The ambiguous case: the database cannot be measured; the approver must see that next to the rollback."""
+    from agentops_commander.simulator.faults import FaultRule
+    from agentops_commander.simulator.scenarios import Expectation, Scenario
+    from agentops_commander.simulator.world import WorldSpec
+
+    sc = Scenario(
+        "gap",
+        "gap",
+        WorldSpec(cause="db_saturation", alert_on_caller=True, distractor_deploy=True, caller_logs_explicit=False),
+        Expectation("escalated"),
+        faults=[FaultRule("query_metrics", "transient", times=50, match={"service": "payments-db"})],
+    )
+    env = make_env(scenario=sc)
+    r = env.runtime.start("acme", env.world.alert())
+    gaps = r.pending["card"]["gaps"]
+    assert gaps and all("payments-db unavailable" in g for g in gaps) and len(gaps) == len(set(gaps))

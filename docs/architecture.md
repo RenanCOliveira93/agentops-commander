@@ -161,25 +161,35 @@ incident's tenant. See [ADR 0006](adr/0006-approval-interrupt-split-and-action-b
 - **MLflow** (`observability/tracing.py`): `mlflow.langchain.autolog()` traces the LangGraph run (graph and node
   spans); the tool executor adds `TOOL` spans, the retriever `RETRIEVER` spans, and `mlflow.anthropic.autolog()` adds
   LLM spans when Claude is used. The trace `session_id` is the `thread_id`, so every resume of one incident is
-  grouped. MLflow also stores evaluation runs (params, metrics, artifacts).
+  grouped: one trace per run segment (`incident.start`, `incident.resume`, `incident.recover`). Tool attempts run
+  on a worker thread inside a copy of the caller's context, so their spans nest in the incident trace. Tracing is off
+  unless `MLFLOW_TRACKING_URI` is set. MLflow also stores evaluation runs (params, metrics, artifacts).
 - **Prometheus** (`/metrics`): incidents by outcome, tool calls by tool/status, retries by error class, approvals by
   decision, node latency.
 - **Audit trail**: domain events in PostgreSQL with a per-incident hash chain (`agentops audit verify`).
-- **Structured logs**: JSON lines with `thread_id`, `node`, `tool`.
+- **Structured logs**: `AGENTOPS_LOG_FORMAT=json` emits one JSON object per line (timestamp, level, logger, message
+  and any `extra` fields).
 
 ## 9. Simulator
 
 `simulator/` builds a reproducible world from a seed: services with tiers and dependencies, metric series, log
 streams, deployments and cameras, plus a root cause that the right action fixes. A **virtual clock** advances by each
 tool's simulated latency and by retry back-off, so "time to diagnose" is measurable and runs are fast. Faults are
-injected per tool and per attempt (`rate_limit`, `timeout`, `transient`, `permission_denied`, `hang_after_effect`,
-`unknown_error`), and reasoner faults (`malformed_output`, `repeat_query`, `follow_injection`) exercise the
-structured-output and loop-detection paths. Twenty named scenarios cover the failure modes; the evaluation dataset is
-generated from scenario templates with seeded variations. See [failure-modes.md](failure-modes.md).
+injected per tool and per attempt (`rate_limit`, `timeout`, `transient`, `permission_denied`, `unknown_error`,
+`bad_output`, `hang_after_effect`, `crash_after_effect`), and reasoner modes (`malformed`, `repeat`, `gullible`,
+`explode`) exercise the structured-output, loop-detection, injection and unexpected-error paths. Twenty named
+scenarios cover the failure modes ([failure-modes.md](failure-modes.md)); the evaluation dataset (114 labelled cases)
+is generated from seeded variations of every root cause ([evaluation.md](evaluation.md)).
+
+The API also runs on the simulator: each incident thread gets its own seeded world (a scenario injected through the
+dev endpoint, or the tenant's "fleet" world for alerts posted to `/v1/alerts`). Checkpoints, approvals, audit and
+idempotency records are in PostgreSQL; the simulated world itself is in memory, so after an API restart a resumed
+thread acts on a freshly seeded world. That is a property of the demo environment, not of the agent.
 
 ## 10. Deployment
 
-`docker-compose.yml` runs PostgreSQL, the schema migration job, the API, MLflow and (profile `redis`) Redis. All ports
+`docker-compose.yml` runs PostgreSQL, the schema migration job and the API; Redis (profile `redis`) and the MLflow
+server (profile `observability`) are optional. All ports
 are bound to `127.0.0.1`. The CI pipeline (`.github/workflows/ci.yml`) lints, runs unit tests, runs integration tests
 against PostgreSQL and Redis service containers, runs the evaluation as a **quality gate** (fails below thresholds),
 builds the image and scans for secrets. `release.yml` publishes the image to GHCR on version tags.
@@ -201,6 +211,7 @@ builds the image and scans for secrets. `release.yml` publishes the image to GHC
 | `src/agentops_commander/rag/` | runbook loading, chunking, BM25, retrieval |
 | `src/agentops_commander/persistence/` | schema, checkpointer factory, audit, approvals, incidents, locks |
 | `src/agentops_commander/simulator/` | world, faults, scenarios, scripted approver, scenario runner |
-| `src/agentops_commander/eval/` | dataset generation, metrics, evaluation runner |
+| `src/agentops_commander/evaluation/` | dataset generation, metrics, evaluation runner, quality gate |
+| `src/agentops_commander/cli.py` | `agentops` command line (serve, demo, scenarios, eval, audit) |
 | `src/agentops_commander/api/` | FastAPI app, auth, approval page |
 | `src/agentops_commander/observability/` | MLflow tracing, Prometheus metrics, logging |

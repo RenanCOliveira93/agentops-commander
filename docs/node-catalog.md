@@ -15,29 +15,29 @@ Legend: **D** = deterministic, **P** = probabilistic (reasoner call), **T** = ca
 | # | Node | Kind | Reads | Writes | Next |
 |---|---|---|---|---|---|
 | 1 | `ingest_alert` | D | `alert`, `supplied_info` | `alert` (normalized), `missing_fields`, `status`, `timestamps.ingested` | `request_info` if fields missing, else `classify` |
-| 2 | `request_info` | D, I | `missing_fields` | `supplied_info`, `status` | `ingest_alert` |
+| 2 | `request_info` | D, I | `missing_fields` | `supplied_info`, `info_requests` | `ingest_alert` |
 | 3 | `classify` | P + D | `alert` | `classification`, `incident_type`, `severity`, `affected_services`, `llm_usage`, `cost_usd` | `collect_metrics` (guarded) |
 | 4 | `collect_metrics` | D, T | `incident_type`, `affected_services` | `telemetry_queries`, `tool_calls`, `tool_results`, `evidence`, severity refinement | `search_logs` (guarded) |
 | 5 | `search_logs` | D, T | same | same | `investigate_dependencies` (guarded) |
 | 6 | `investigate_dependencies` | D, T | `affected_services`, service catalog | deploys, dependency health, camera health evidence | `retrieve_runbook` (guarded) |
-| 7 | `retrieve_runbook` | D | `incident_type`, services, evidence | `runbook_hits` | `analyze` (guarded) |
+| 7 | `retrieve_runbook` | D, T | `incident_type`, services, evidence | `runbook_hits` (+ calls) | `analyze` (guarded) |
 | 8 | `analyze` | P + D | evidence, runbook hits, hypotheses so far | `analysis`, `hypotheses`, `proposed_action`, `pending_follow_ups`, `investigation_round`, `analysis_fingerprints`, `timestamps.diagnosed` | `follow_up`, `policy_gate` or `escalate` |
-| 9 | `follow_up` | D, T | `pending_follow_ups` | evidence (+ calls), clears `pending_follow_ups` | `analyze` (guarded) |
+| 9 | `follow_up` | D, T | `pending_follow_ups` | evidence (+ calls), clears `pending_follow_ups`, `follow_up_rounds + 1` | `analyze` (guarded) |
 | 10 | `policy_gate` | D | `proposed_action`, catalog, runbook hits, permissions | `policy_decision`, `approval_status` | `execute_action`, `request_approval` or `escalate` |
 | 11 | `request_approval` | D, T | `policy_decision`, evidence | `approval_request`, `approval_status=pending`, `status=awaiting_approval` | `await_approval` |
-| 12 | `await_approval` | D, I | `approval_request` | `approval`, `approval_status` | `execute_action` or `escalate` |
+| 12 | `await_approval` | D, I | `approval_request` | `approval`, `approval_status`, `limits.deadline_at` (extended by the wait) | `execute_action` or `escalate` |
 | 13 | `execute_action` | D, T | `proposed_action`, `approval_status` | `execution_status`, `execution_result` | `verify` or `escalate` |
-| 14 | `verify` | D, T | `proposed_action`, thresholds | `verification_result` | `report`, `compensate` or `escalate` |
+| 14 | `verify` | D, T | `alert`, evidence, thresholds | `verification_result` | `report`, `compensate` or `escalate` |
 | 15 | `compensate` | D, T | `policy_decision.compensation_plan` | `compensation` | `escalate` |
 | 16 | `escalate` | D, T | everything | `escalation`, `escalation_reason` | `report` |
 | 17 | `report` | D | everything | `report`, `outcome`, `status=closed`, `timestamps.closed` | END |
 
 ## 1. ingest_alert
 
-Normalizes the alert (trims strings, lowercases service names, maps labels such as `labels.service` or
-`labels.camera_id` to fields) and merges anything a human supplied in `supplied_info`. Required fields:
-`title` and `service` (the service may be derived from labels or from a camera id via the service catalog). If a
-required field is still missing, it writes `missing_fields` and the router sends the run to `request_info`.
+Resolves the alert's service, in order: a human's answer (`supplied_info.service`), the `service` field, the
+`service` label, or the camera gateway that owns `labels.camera_id` (service catalog). The first candidate that exists
+in the tenant catalog wins (trimmed, lower-cased); an empty title becomes `(untitled alert)`. If no candidate matches,
+it writes `missing_fields = ["service"]` and the router sends the run to `request_info`.
 
 The tenant comes from the authenticated principal (the runtime puts it in state), **not** from the alert body: an
 alert cannot claim to belong to another tenant.
@@ -47,7 +47,9 @@ alert cannot claim to belong to another tenant.
 Calls `interrupt({"kind": "missing_info", "fields": [...]})`. The run pauses; the API exposes the question at
 `GET /v1/incidents/{id}`. When a user posts the answer (`POST /v1/incidents/{id}/input`) the graph resumes, the
 node validates the answer (only the requested fields, non-empty strings, service must exist in the tenant catalog)
-and returns `supplied_info`. The edge goes back to `ingest_alert`, which re-normalizes with the new data.
+and returns `supplied_info` plus `info_requests: 1` (a counter). The edge goes back to `ingest_alert`, which
+re-normalizes with the new data. After `MAX_INFO_REQUESTS` (2) unanswered or invalid answers, `after_ingest` routes to
+`escalate` instead of asking forever.
 
 ## 3. classify
 
@@ -77,9 +79,19 @@ deterministic severity function is applied again with the observed value (it can
 
 ## 7. retrieve_runbook
 
-Builds a query from the incident type, the service kind and the top evidence terms, retrieves the top-k runbook
-chunks (BM25 with metadata filters, `rag/retriever.py`) and stores them as `runbook_hits`, each with its runbook's
-`allowed_actions` and escalation team. No LLM is involved.
+Runs up to four searches through the `retrieve_runbook` tool (BM25 with metadata filters, `rag/retriever.py`) and
+stores the merged result as `runbook_hits` (at most 6), each with its runbook's `allowed_actions` and escalation team.
+No LLM is involved.
+
+1. **diagnosis** — incident type + service kind + anomalous evidence summaries + log samples (k=3);
+2. **remediation** — incident type + service kind + the names of the remediation tools (k=2), so the
+   "Remediation: …" section that allows a tool is retrieved even if the evidence wording does not match it;
+3. **dependencies** — for up to two *anomalous dependencies of a different kind* (e.g. the database behind an API),
+   a query filtered by that dependency's kind (k=2). Without it, an alert that fires on the caller only retrieved
+   API runbooks; the evaluation found this (`caller_alert` cases) and the fix raised runbook hit@k to 1.0.
+
+Results are merged round-robin (each query's best section first), because BM25 scores from different queries are not
+comparable.
 
 ## 8. analyze
 
@@ -101,7 +113,7 @@ Router (`route_after_analyze`):
 
 1. guard (fatal error, loop, budgets) → `escalate`;
 2. `escalate=true` → `escalate` (reason `needs_human`);
-3. `need_more_evidence` and `investigation_round < max_investigation_rounds` and follow-ups present → `follow_up`;
+3. `need_more_evidence` and follow-ups present and `follow_up_rounds < max_investigation_rounds` → `follow_up`;
 4. `proposed_action` present → `policy_gate`;
 5. otherwise → `escalate` (reason `low_confidence`).
 
@@ -109,9 +121,10 @@ Router (`route_after_analyze`):
 
 Executes `pending_follow_ups` through the executor. The executor's duplicate detection applies: an identical
 read call (same tool + canonical args) inside the same incident is **not executed again** — the cached result is
-returned with status `deduplicated` and a loop signal. When the same fingerprint is requested
-`loop_repeat_threshold` times, the executor raises `LoopDetected`, the node sets `loop_detected`, and the guard ends
-the investigation.
+returned with status `deduplicated` and a loop signal (and no new evidence item — it is the same fact). When the same
+fingerprint is requested `loop_repeat_threshold` times, the executor returns `blocked_loop` without calling the
+target and sets `loop_detected`; the guard on the next edge ends the investigation. The node increments
+`follow_up_rounds`, which bounds how many times `analyze` can send the run back here.
 
 ## 10. policy_gate
 
@@ -119,13 +132,14 @@ Calls `PolicyEngine.evaluate()` (fully deterministic, [risk-matrix.md](risk-matr
 tool is a known remediation tool → target service belongs to the tenant → target is in scope (affected service or a
 direct dependency) → action is grounded in a retrieved runbook's `allowed_actions` → the agent's service account has
 the permission → arguments validate → risk from the matrix → approval requirement → compensation plan.
-Output: `allow`, `require_approval` or `deny` with reasons and rule ids. A denial is audited as
-`policy.denied`.
+Output: `allow`, `require_approval` or `deny` with reasons and rule ids. Every decision is audited as
+`policy.decision` (actor `policy`).
 
 ## 11. request_approval
 
-Builds the **approval card** (evidence that supports the top hypothesis, the action, impact: service tier and number
-of dependents, risk level and reasons, compensation plan, expiry), computes `action_hash = sha256(canonical action)`,
+Builds the **approval card** (evidence that supports the top hypothesis, **gaps** — what the agent tried to measure
+and could not —, the action, impact: service tier and number of dependents, risk level and reasons, compensation plan,
+expiry), computes `action_hash = sha256(canonical action)`,
 upserts the approval record (`approvals` table, id derived from thread + action hash, so re-running the node does not
 create a second request), audits `approval.requested` and notifies the on-call approver through `notify_on_call`
 (idempotent). Sets `approval_status=pending`.
@@ -138,10 +152,14 @@ authenticated the approver; the node re-checks what the graph can check by itsel
 
 - `action_hash` equals the hash of the current `proposed_action` (the approver approved *this* action);
 - the approval has not expired (`now <= expires_at`), using the injected clock;
-- the approver has the `approver` role for this tenant (recorded by the API in the resume payload, re-verified
-  against the principal registry).
+- the approver belongs to this tenant and has the `approver` role (recorded by the API in the resume payload,
+  re-verified against the principal registry).
 
-Result: `approved`, `rejected`, `expired` or `invalid`. Audited as `approval.decided`.
+Result: `approved`, `rejected`, `expired` or `invalid`. Audited as `approval.decided` (actor `human:<id>`).
+
+Time spent waiting for a human does not consume the investigation budget: the node extends `limits.deadline_at` by
+the wait (`decided_at - requested_at`). The router after it (`after_approval`) deliberately does not apply the
+deadline guard; what bounds the wait is the approval's own expiry.
 
 ## 13. execute_action
 
@@ -157,8 +175,10 @@ defence against a mis-wired graph). The call goes through the executor with the 
 
 ## 14. verify
 
-Waits the configured settle time (virtual clock), re-queries the metric that triggered the incident (and camera
-health for cameras) and compares it with the recovery threshold from `config/policy.yaml`. Writes
+Waits the configured settle time (virtual clock), re-queries the metric that triggered the incident (or the strongest
+anomalous metric when the alert had none; camera health for cameras) and compares it with the warn threshold. These
+reads use `ToolExecutor.call(..., fresh=True)`: duplicate detection is skipped because the point is to observe the
+system *after* the change — a cached pre-change answer would be wrong. Failing to measure counts as unhealthy. Writes
 `verification_result` with each check. Router: healthy → `report` (resolved); unhealthy and the action has a
 compensation plan that has not run yet → `compensate`; otherwise → `escalate` (`verification_failed`).
 
@@ -173,7 +193,12 @@ it), uses its own idempotency key, and is audited as `compensation.executed`. Al
 ## 16. escalate
 
 Creates a ticket (`create_ticket`) and pages on-call (`notify_on_call`), both idempotent, with the reason, top
-hypothesis, evidence ids and what was attempted. Escalation reasons:
+hypothesis, evidence ids and what was attempted. The team is the runbook's `escalation_team` for `needs_human`
+escalations (e.g. `dba`, `vendor-management`), otherwise the owner of the primary service.
+
+Escalation must work precisely when budgets are exhausted, so it runs with a **reserve**: +4 tool calls, +600 s of
+deadline and +4 retries over the run's limits. Escalation reasons (the first matching rule wins, in this order:
+fatal error, loop, verification, execution, approval, policy, budget, `needs_human`, `low_confidence`):
 
 | Reason | Set when |
 |---|---|
@@ -196,7 +221,8 @@ still finishes; the report flags it so a human sees the gap.
 
 Builds `IncidentReport` deterministically from state: outcome, severity, type, root cause (top hypothesis),
 timeline (timestamps), actions and their results, approval, verification, compensation, escalation, counters
-(steps, tool calls, retries, cost) and the audit chain head. Updates the `incidents` table and sets `status=closed`.
+(steps, tool calls, retries, cost, evidence, errors) and the last 20 errors. Updates the `incidents` table, audits
+`incident.closed` and sets `status=closed`.
 
 ## Unexpected errors
 
